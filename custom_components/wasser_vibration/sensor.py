@@ -20,6 +20,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         TotalSensor(ctrl, name),
         ResiduumSensor(ctrl, name),
         FlowStatusSensor(ctrl, name),
+        # Regressions-Schaetzer (2.6.0, parallel zum Bucket-Lernen)
+        ModelResiduumSensor(ctrl, name),
+        ModelTotalSensor(ctrl, name),
         # Diagnose
         AutoLearnSensor(ctrl, name),
         BucketInfoSensor(ctrl, name),  # NEU: Zeigt aktuellen Bucket + Faktoren
@@ -89,20 +92,30 @@ class TotalSensor(BaseEntity):
             device_class=SensorDeviceClass.WATER,
         )
 
+        self._last: float | None = None
+
     @property
     def native_value(self) -> float | None:
-        # Total = Hydrus + geschaetztes Residuum
+        # 14.12.2026: Total = Hydrus + Residuum des Regressions-Modells (vorher Bucket-Lernen,
+        # Fehler ~0,6 statt ~2,7 L je 10 L). Das Modell kann zwischen zwei Ticks leicht
+        # zurueckgehen; innerhalb desselben 10-L-Fensters wird deshalb der hoechste Wert
+        # gehalten, damit total_increasing nie faellt.
         hydrus = self.ctrl.hydrus_total
         if hydrus is None:
             return None
-        residuum = self.ctrl.residuum_l
-        return round(hydrus + residuum, 2)
+        value = round(hydrus + min(self.ctrl.model.estimate(), 9.99), 2)
+        last = self._last
+        if last is not None and hydrus <= last < hydrus + 10:
+            value = max(value, last)
+        self._last = value
+        return value
 
     @property
     def extra_state_attributes(self):
         return {
             "hydrus_l": round(self.ctrl.hydrus_total, 2) if self.ctrl.hydrus_total else 0,
-            "residuum_l": round(self.ctrl.residuum_l, 2),
+            "residuum_l": round(min(self.ctrl.model.estimate(), 9.99), 2),
+            "quelle": "modell",
             "learn_count": self.ctrl.learn_count,
         }
 
@@ -166,6 +179,44 @@ class FlowStatusSensor(BaseEntity):
             "vibration_std": round(std, 4) if std else None,
             "status_text": status,
         }
+
+
+class ModelResiduumSensor(BaseEntity):
+    """Liter seit letztem 10-L-Tick laut Regressions-Schaetzer."""
+    def __init__(self, ctrl, name: str):
+        super().__init__(
+            ctrl, name, "Residuum Modell",
+            unit="L",
+            icon="mdi:chart-bell-curve-cumulative",
+            state_class=SensorStateClass.MEASUREMENT,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        return round(self.ctrl.model.estimate(), 2)
+
+    @property
+    def extra_state_attributes(self):
+        return self.ctrl.model.attributes()
+
+
+class ModelTotalSensor(BaseEntity):
+    """Zaehlerstand + Modell-Residuum (zum Vergleich mit dem bisherigen Total)."""
+    def __init__(self, ctrl, name: str):
+        super().__init__(
+            ctrl, name, "Total Modell",
+            unit="L",
+            icon="mdi:water-plus",
+        )
+        # Bewusst ohne state_class: Das Modell kann zwischen den Ticks leicht zurueckgehen
+        # (negative Bandgewichte), das wuerde total_increasing als Zaehler-Reset werten.
+
+    @property
+    def native_value(self) -> float | None:
+        hydrus = self.ctrl.hydrus_total
+        if hydrus is None:
+            return None
+        return round(hydrus + min(self.ctrl.model.estimate(), 9.99), 2)
 
 
 # --- Diagnose-Sensoren --------------------------------------------------------

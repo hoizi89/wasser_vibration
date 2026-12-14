@@ -16,6 +16,7 @@ from .const import (
     CAL_ADAPT_RATE, CAL_MIN_FACTOR, CAL_MAX_FACTOR,
     PLATFORMS, LITER_MARKS,
 )
+from .model import RegressionModel, FEATURE_ENTITIES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,8 +119,13 @@ class WasserVibrationController:
         self._last_notify_time = 0.0
         self._notify_interval = 2.0  # Sekunden
 
+        # Regressions-Schaetzer (laeuft parallel zum Bucket-Lernen, seit 2.6.0)
+        self.model = RegressionModel(hass, entry.entry_id, self.max_res_l)
+        self._feature_by_entity = {v: k for k, v in FEATURE_ENTITIES.items()}
+
         # Event-Listener (werden in async_start gesetzt)
         self._remove_vibration_listener = None
+        self._remove_feature_listener = None
         self._remove_total_listener = None
         self._entity_listeners = []
 
@@ -441,6 +447,7 @@ class WasserVibrationController:
         delta_l = now_total_l - self._last_hydrus_total
         if 9.5 <= delta_l <= 10.5:
             estimated = self._volume_since_tick
+            model_learn = not self._skip_next_learn
 
             # NEU: Skip-Logik nach Neustart
             if self._skip_next_learn:
@@ -510,6 +517,13 @@ class WasserVibrationController:
 
                     self.hass.async_create_task(self._persist_options(persist_data))
 
+            # Regressions-Schaetzer: Tick als Lernbeispiel (nicht direkt nach Neustart)
+            try:
+                self.model.on_tick(model_learn)
+            except Exception as e:  # Modell darf das Bucket-Lernen nie stoeren
+                _LOGGER.warning("Modell-Tick fehlgeschlagen: %s", e)
+                self.model.reset()
+
             # Reset fuer naechsten Tick
             self._offset_l = now_total_l
             self._volume_l = now_total_l
@@ -523,6 +537,7 @@ class WasserVibrationController:
 
         elif 10.5 < delta_l <= 100.0:
             _LOGGER.info("Hydrus Sprung %.1f L, sync", delta_l)
+            self.model.reset()
             self._offset_l = now_total_l
             self._volume_l = now_total_l
             self._volume_since_tick = 0.0
@@ -604,6 +619,26 @@ class WasserVibrationController:
         self._current_liter_mark = self._get_liter_mark(self.residuum_l)
         self._notify_entities()
 
+    @callback
+    def _on_feature_entity_changed(self, event: Event) -> None:
+        key = self._feature_by_entity.get(event.data.get("entity_id"))
+        if key is None:
+            return
+        new_state = event.data.get("new_state")
+        old_state = event.data.get("old_state")
+        if not new_state or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        if old_state is None or old_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            # ESP wieder da: Einschwingen abwarten (siehe RegressionModel.settle)
+            self.model.settle(time.time())
+            return
+        try:
+            value = float(new_state.state)
+        except (ValueError, TypeError):
+            return
+        self.model.on_value(key, value, time.time())
+        self._notify_entities()
+
     def _notify_entities(self, force: bool = False) -> None:
         """Benachrichtigt Entities - mit Rate-Limiting um HA nicht zu ueberlasten."""
         now = time.time()
@@ -633,6 +668,14 @@ class WasserVibrationController:
         self._remove_vibration_listener = self.hass.bus.async_listen(
             EVENT_STATE_CHANGED, vibration_listener
         )
+
+        try:
+            await self.model.async_load()
+        except Exception as e:
+            _LOGGER.warning("Modell-Daten nicht geladen: %s", e)
+        self._remove_feature_listener = self.hass.bus.async_listen(
+            EVENT_STATE_CHANGED, self._on_feature_entity_changed
+        )
         if self.total_entity:
             self._remove_total_listener = self.hass.bus.async_listen(
                 EVENT_STATE_CHANGED, total_listener
@@ -652,6 +695,11 @@ class WasserVibrationController:
                 self._remove_vibration_listener()
         except Exception as e:
             _LOGGER.warning("Error removing vibration listener: %s", e)
+        try:
+            if self._remove_feature_listener:
+                self._remove_feature_listener()
+        except Exception as e:
+            _LOGGER.warning("Error removing feature listener: %s", e)
         try:
             if self._remove_total_listener:
                 self._remove_total_listener()

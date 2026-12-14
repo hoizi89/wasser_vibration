@@ -120,6 +120,23 @@ These values auto-calibrate over time if a water meter entity is configured.
 | Residuum | Volume since last reset (0-10 L) |
 | Flow Status | Active/Inactive text |
 | Auto Learn | Current learning state and bucket info |
+| Residuum Model | Liters since the last 10 L tick, estimated by the regression model |
+| Total Model | Meter reading + model residuum |
+| Total | Meter reading + model residuum, `total_increasing` (use this one in the Energy dashboard) |
+
+### Regression Model (since 2.6)
+
+Besides the bucket learning, a least-squares model estimates the liters between two
+10 L ticks from several ESP features (raw X/Y std deviation, low/high band Y, high band X
+and the time Y stays above threshold). It starts with fixed weights and fits its own after
+30 ticks, using the last 100. In practice it misses by about 0.6 L per 10 L.
+
+Since 2.7 the `Total` sensor uses the model. Within one 10 L window it never decreases, so
+the Energy dashboard and utility meters stay consistent. After a Home Assistant restart
+the model residuum starts again at 0.
+
+The model reads the ESP entities `sensor.bierraum_wasser_vibration_*` (see `model.py`);
+adapt the names there if your ESP is named differently.
 
 ## Related
 
