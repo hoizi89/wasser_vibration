@@ -14,9 +14,9 @@ from .const import (
     CONF_STD_THRESHOLD, CONF_MAX_RES_L, CONF_CAL_FACTOR,
     DEFAULT_STD_THRESHOLD, DEFAULT_MAX_RES_L, DEFAULT_TOTAL_UNIT, DEFAULT_CAL_FACTOR,
     CAL_ADAPT_RATE, CAL_MIN_FACTOR, CAL_MAX_FACTOR,
-    PLATFORMS, LITER_MARKS,
+    PLATFORMS, LITER_MARKS, CONF_MODEL_ENTITIES,
 )
-from .model import RegressionModel, FEATURE_ENTITIES
+from .model import RegressionModel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -121,7 +121,18 @@ class WasserVibrationController:
 
         # Regressions-Schaetzer (laeuft parallel zum Bucket-Lernen, seit 2.6.0)
         self.model = RegressionModel(hass, entry.entry_id, self.max_res_l)
-        self._feature_by_entity = {v: k for k, v in FEATURE_ENTITIES.items()}
+        # Die ESP-Entities der Merkmale kommen aus den Optionen. Erst wenn alle gesetzt
+        # sind, rechnet das Modell und Total nutzt es; sonst das Bucket-Lernen.
+        self._feature_by_entity = {
+            entry.options[opt]: key
+            for key, opt in CONF_MODEL_ENTITIES.items()
+            if entry.options.get(opt)
+        }
+        self.model_active = len(self._feature_by_entity) == len(CONF_MODEL_ENTITIES)
+        if not self.model_active:
+            _LOGGER.info(
+                "Regressions-Modell aus: in den Optionen sind nicht alle ESP-Merkmale gewaehlt"
+            )
 
         # Event-Listener (werden in async_start gesetzt)
         self._remove_vibration_listener = None

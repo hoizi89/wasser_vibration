@@ -135,8 +135,10 @@ Since 2.7 the `Total` sensor uses the model. Within one 10 L window it never dec
 the Energy dashboard and utility meters stay consistent. After a Home Assistant restart
 the model residuum starts again at 0.
 
-The model reads the ESP entities `sensor.bierraum_wasser_vibration_*` (see `model.py`);
-adapt the names there if your ESP is named differently.
+Choose the five ESP sensors for the model under **Settings → Devices & services →
+Wasser-Vibration → Configure** (X std, Y std, low band Y, high band Y, high band X; the
+ESPHome config in `esphome/` provides them). Until all five are set, the model is off and
+`Total` uses the bucket learning.
 
 ## Related
 

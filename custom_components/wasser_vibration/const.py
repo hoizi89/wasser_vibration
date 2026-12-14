@@ -23,6 +23,16 @@ CONF_STD_THRESHOLD: Final[str] = "std_threshold"  # Schwellwert fuer "kein Wasse
 CONF_MAX_RES_L: Final[str] = "max_residuum_l"
 CONF_RESET_LEARNING: Final[str] = "reset_learning"  # Lerndaten zuruecksetzen
 
+# --- Regressions-Modell: ESP-Merkmale (Options, seit 2.8.0) -------------------
+# Merkmal -> Options-Key der Entity. Das Modell laeuft nur, wenn alle gesetzt sind.
+CONF_MODEL_ENTITIES: Final[dict[str, str]] = {
+    "x": "model_entity_x_std",
+    "y": "model_entity_y_std",
+    "bt": "model_entity_band_low_y",
+    "bh": "model_entity_band_high_y",
+    "bx": "model_entity_band_high_x",
+}
+
 # --- Kalibrierungs-Keys (werden automatisch gelernt) --------------------------
 CONF_CAL_LOW_STD: Final[str] = "cal_low_std"      # Std bei schwachem Flow
 CONF_CAL_LOW_FLOW: Final[str] = "cal_low_flow"    # L/min bei schwachem Flow

@@ -22,13 +22,9 @@ from homeassistant.helpers.storage import Store
 
 _LOGGER = logging.getLogger(__name__)
 
-FEATURE_ENTITIES = {
-    "x": "sensor.bierraum_wasser_vibration_roh_x_std",
-    "y": "sensor.bierraum_wasser_vibration_roh_y_std",
-    "bt": "sensor.bierraum_wasser_vibration_band_tief_y",
-    "bh": "sensor.bierraum_wasser_vibration_band_hoch_y",
-    "bx": "sensor.bierraum_wasser_vibration_band_hoch_x",
-}
+# Merkmale aus dem ESP; welche Entity welches liefert, steht seit 2.8.0 in den Optionen
+# (CONF_MODEL_ENTITIES).
+FEATURE_KEYS = ("x", "y", "bt", "bh", "bx")
 KEYS = ["x", "y", "bt", "bh", "bx", "yt"]
 
 # Auswertung 21.-28.10.2026: Ruhe-Median und Abstand zur Schwelle (Ruhe-p95 - Median)

@@ -29,15 +29,25 @@
     "step": {
       "init": {
         "title": "Settings",
-        "description": "Adjust threshold and manage learning data.",
+        "description": "Adjust threshold, choose the ESP sensors for the model and manage learning data.",
         "data": {
           "std_threshold": "Threshold (m/s²)",
           "max_residuum_l": "Max Residuum (L)",
+          "model_entity_x_std": "Model: X std deviation",
+          "model_entity_y_std": "Model: Y std deviation",
+          "model_entity_band_low_y": "Model: low band Y",
+          "model_entity_band_high_y": "Model: high band Y",
+          "model_entity_band_high_x": "Model: high band X",
           "reset_learning": "Reset learned data"
         },
         "data_description": {
           "std_threshold": "Below this value = no water (default: 0.050)",
           "max_residuum_l": "Upper limit for residuum display (default: 10L)",
+          "model_entity_x_std": "ESP sensor for the regression model. Select all five to use the model for Total; otherwise Total uses the bucket learning.",
+          "model_entity_y_std": "ESP sensor for the regression model. Select all five to use the model for Total; otherwise Total uses the bucket learning.",
+          "model_entity_band_low_y": "ESP sensor for the regression model. Select all five to use the model for Total; otherwise Total uses the bucket learning.",
+          "model_entity_band_high_y": "ESP sensor for the regression model. Select all five to use the model for Total; otherwise Total uses the bucket learning.",
+          "model_entity_band_high_x": "ESP sensor for the regression model. Select all five to use the model for Total; otherwise Total uses the bucket learning.",
           "reset_learning": "Check to reset all learned factors to default (0.1)"
         }
       }

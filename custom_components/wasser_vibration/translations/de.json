@@ -29,15 +29,25 @@
     "step": {
       "init": {
         "title": "Einstellungen",
-        "description": "Schwellwert anpassen und Lerndaten verwalten.",
+        "description": "Schwellwert anpassen, ESP-Sensoren fuer das Modell waehlen und Lerndaten verwalten.",
         "data": {
           "std_threshold": "Schwellwert (m/s²)",
           "max_residuum_l": "Max Residuum (L)",
+          "model_entity_x_std": "Modell: X-Standardabweichung",
+          "model_entity_y_std": "Modell: Y-Standardabweichung",
+          "model_entity_band_low_y": "Modell: Band tief Y",
+          "model_entity_band_high_y": "Modell: Band hoch Y",
+          "model_entity_band_high_x": "Modell: Band hoch X",
           "reset_learning": "Lerndaten zuruecksetzen"
         },
         "data_description": {
           "std_threshold": "Unterhalb dieses Werts = kein Wasser (Standard: 0.050)",
           "max_residuum_l": "Obergrenze fuer Residuum-Anzeige (Standard: 10L)",
+          "model_entity_x_std": "ESP-Sensor fuer das Regressions-Modell. Erst wenn alle fuenf gewaehlt sind, nutzt Total das Modell, sonst das Bucket-Lernen.",
+          "model_entity_y_std": "ESP-Sensor fuer das Regressions-Modell. Erst wenn alle fuenf gewaehlt sind, nutzt Total das Modell, sonst das Bucket-Lernen.",
+          "model_entity_band_low_y": "ESP-Sensor fuer das Regressions-Modell. Erst wenn alle fuenf gewaehlt sind, nutzt Total das Modell, sonst das Bucket-Lernen.",
+          "model_entity_band_high_y": "ESP-Sensor fuer das Regressions-Modell. Erst wenn alle fuenf gewaehlt sind, nutzt Total das Modell, sonst das Bucket-Lernen.",
+          "model_entity_band_high_x": "ESP-Sensor fuer das Regressions-Modell. Erst wenn alle fuenf gewaehlt sind, nutzt Total das Modell, sonst das Bucket-Lernen.",
           "reset_learning": "Aktivieren um alle gelernten Faktoren auf Standard (0.1) zurueckzusetzen"
         }
       }

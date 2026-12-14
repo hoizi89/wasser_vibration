@@ -8,8 +8,10 @@ from .const import (
     DOMAIN, CONF_NAME, CONF_VIBRATION_ENTITY, CONF_TOTAL_ENTITY, CONF_TOTAL_UNIT,
     CONF_STD_THRESHOLD, CONF_MAX_RES_L,
     DEFAULT_NAME, DEFAULT_STD_THRESHOLD, DEFAULT_MAX_RES_L, DEFAULT_TOTAL_UNIT,
-    RANGE_STD, RANGE_MAX_RES,
+    RANGE_STD, RANGE_MAX_RES, CONF_MODEL_ENTITIES,
 )
+
+_SENSOR_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
 
 
 class WasserVibrationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -50,6 +52,10 @@ class WasserVibrationOptionsFlow(config_entries.OptionsFlow):
             # Sonst gehen gelernte Bucket-Daten verloren!
             merged = dict(self.config_entry.options)
             merged.update(user_input)
+            # Ein geleertes Entity-Feld fehlt in user_input: dann auch die Option entfernen.
+            for opt in CONF_MODEL_ENTITIES.values():
+                if not user_input.get(opt):
+                    merged.pop(opt, None)
 
             if do_reset:
                 merged["learn_count"] = 0
@@ -67,6 +73,12 @@ class WasserVibrationOptionsFlow(config_entries.OptionsFlow):
         current_max_res = self.config_entry.options.get(
             CONF_MAX_RES_L, DEFAULT_MAX_RES_L
         )
+
+        options = self.config_entry.options
+        model_fields = {
+            vol.Optional(opt, description={"suggested_value": options.get(opt)}): _SENSOR_SELECTOR
+            for opt in CONF_MODEL_ENTITIES.values()
+        }
 
         return self.async_show_form(
             step_id="init",
@@ -87,6 +99,7 @@ class WasserVibrationOptionsFlow(config_entries.OptionsFlow):
                         mode=selector.NumberSelectorMode.BOX,
                     )
                 ),
+                **model_fields,
                 vol.Optional("reset_learning", default=False): selector.BooleanSelector(),
             }),
         )

@@ -103,19 +103,25 @@ class TotalSensor(BaseEntity):
         hydrus = self.ctrl.hydrus_total
         if hydrus is None:
             return None
-        value = round(hydrus + min(self.ctrl.model.estimate(), 9.99), 2)
+        value = round(hydrus + self._residuum(), 2)
         last = self._last
         if last is not None and hydrus <= last < hydrus + 10:
             value = max(value, last)
         self._last = value
         return value
 
+    def _residuum(self) -> float:
+        # Ohne gewaehlte ESP-Merkmale laeuft das Modell nicht: dann das Bucket-Lernen.
+        if self.ctrl.model_active:
+            return min(self.ctrl.model.estimate(), 9.99)
+        return self.ctrl.residuum_l
+
     @property
     def extra_state_attributes(self):
         return {
             "hydrus_l": round(self.ctrl.hydrus_total, 2) if self.ctrl.hydrus_total else 0,
-            "residuum_l": round(min(self.ctrl.model.estimate(), 9.99), 2),
-            "quelle": "modell",
+            "residuum_l": round(self._residuum(), 2),
+            "quelle": "modell" if self.ctrl.model_active else "bucket",
             "learn_count": self.ctrl.learn_count,
         }
 
@@ -192,6 +198,10 @@ class ModelResiduumSensor(BaseEntity):
         )
 
     @property
+    def available(self) -> bool:
+        return self.ctrl.model_active
+
+    @property
     def native_value(self) -> float | None:
         return round(self.ctrl.model.estimate(), 2)
 
@@ -210,6 +220,10 @@ class ModelTotalSensor(BaseEntity):
         )
         # Bewusst ohne state_class: Das Modell kann zwischen den Ticks leicht zurueckgehen
         # (negative Bandgewichte), das wuerde total_increasing als Zaehler-Reset werten.
+
+    @property
+    def available(self) -> bool:
+        return self.ctrl.model_active
 
     @property
     def native_value(self) -> float | None:
