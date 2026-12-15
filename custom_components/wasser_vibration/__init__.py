@@ -51,6 +51,7 @@ class WasserVibrationController:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry):
         self.hass = hass
         self.entry = entry
+        self.skip_reload = False
         self.vibration_entity = entry.data[CONF_VIBRATION_ENTITY]
         self.total_entity = entry.data.get(CONF_TOTAL_ENTITY)
         self.total_unit = entry.data.get(CONF_TOTAL_UNIT, DEFAULT_TOTAL_UNIT).lower()
@@ -224,6 +225,8 @@ class WasserVibrationController:
     async def _persist_options(self, new_opts: dict):
         options = dict(self.entry.options)
         options.update(new_opts)
+        # Lerndaten speichern loest den Update-Listener aus: nicht neu laden
+        self.skip_reload = True
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 
     # --- Properties ---
@@ -749,4 +752,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry):
+    ctrl = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get(DATA_CTRL)
+    if ctrl is not None and ctrl.skip_reload:
+        ctrl.skip_reload = False
+        return
     await hass.config_entries.async_reload(entry.entry_id)
